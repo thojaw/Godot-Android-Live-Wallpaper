@@ -5,4 +5,5 @@
     android:description="@string/wallpaper_description"
     android:author="@string/author"
     android:showMetadataInPreview="false"
-    android:contextUri="@string/contextUri"/>
+    android:contextUri="@string/contextUri"
+    android:settingsActivity="org.godotengine.plugin.android.LiveWallpaper.WallpaperSettingsActivity"/>

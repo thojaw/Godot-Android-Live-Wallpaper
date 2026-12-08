@@ -24,6 +24,10 @@ signal on_offsets_changed(Offset:Vector2, PixelOffset:Vector2i)
 # count_x: horizontal homescreen count, count_y: verical homescreen count
 signal homescreen_count_updated(count_x:int,count_y:int)
 
+# Invoked when the user changes a value on the wallpaper's settings screen
+# (see define_settings()). Emitted on the main thread.
+signal settings_changed(key:String, value:Variant)
+
 
 # Start the live wallpaper service. return 0 if the device doesn't support live wallpaper service
 func start_live_wallpaper_service()->int:
@@ -45,6 +49,31 @@ func is_wallpaper_in_use()->bool:
 func reset_to_default_Wallpaper()->void:
 	get_plugin().ResetToDefaultWallpaper()
 
+# Describe the settings screen that Android shows for this wallpaper (the "Settings"
+# button in the wallpaper picker / preview). Call it once at startup, e.g.:
+#   define_settings([
+#       {"key": "camera", "title": "Camera", "type": "choice",
+#        "options": [["top", "Top down"], ["follow", "Follow"]], "default": "top"},
+#       {"key": "show_fps", "title": "Show FPS", "type": "bool", "default": false},
+#   ])
+# "choice" values are Strings, "bool" values are bools. An optional "summary" adds a hint text.
+func define_settings(schema:Array)->void:
+	_settings_schema = schema
+	get_plugin().setSettingsSchema(JSON.stringify(schema))
+
+# All settings, with the defaults from define_settings() for values the user hasn't set.
+func get_settings()->Dictionary:
+	var values := {}
+	for item in _settings_schema:
+		values[item.get("key", "")] = item.get("default")
+	var stored = JSON.parse_string(get_plugin().getSettingsJson())
+	if stored is Dictionary:
+		values.merge(stored, true)
+	return values
+
+func get_setting(key:String, default:Variant=null)->Variant:
+	return get_settings().get(key, default)
+
 
 enum TrimMemory {
 	COMPLETE         = 80, # The system is experiencing a severe memory shortage and might start killing processes.  
@@ -65,6 +94,7 @@ func _ready():
 		_live_wallpaper_plugin.connect("OnCommand",_on_command)
 		_live_wallpaper_plugin.connect("onOffsetsChanged",_on_offsets_changed)
 		_live_wallpaper_plugin.connect("onHomeScreenCountUpdated",_on_homeScreen_count_updated)
+		_live_wallpaper_plugin.connect("SettingsChanged",_on_settings_changed)
 
 		
 		# Optional but importent. pause all process related tasks when wallpaper isn't visible.
@@ -81,6 +111,7 @@ func _ready():
 
 #=============== internals ============ 
 var _live_wallpaper_plugin
+var _settings_schema:Array = []
 
 func get_plugin():
 	if OS.get_name() != "Android":
@@ -106,9 +137,18 @@ func _on_offsets_changed(xOffset,yOffset,xPixelOffset,yPixelOffset):
 func _on_homeScreen_count_updated(count_x:int,count_y:int):
 	homescreen_count_updated.emit(count_x,count_y)
 
+# Comes from Android's UI thread: hand it over to Godot's main thread.
+func _on_settings_changed(key:String):
+	_emit_setting.call_deferred(key)
+
+func _emit_setting(key:String):
+	settings_changed.emit(key, get_setting(key))
+
 class dummy:
 	static func startWallpaperService()->int:return 0 
 	static func IsPreview()-> bool:return false
 	static func isLiveWallpaperInUse()->bool:return false
 	static func ResetToDefaultWallpaper()->void:pass
 	static func IsLiveWallpaper()->bool:return false
+	static func setSettingsSchema(_json:String)->void:pass
+	static func getSettingsJson()->String:return "{}"

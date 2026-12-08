@@ -22,5 +22,13 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/wallpaper" />
         </service>
+        <!-- Opened by the wallpaper picker (android:settingsActivity in res/xml/wallpaper.xml).
+             Runs in the wallpaper process so the running wallpaper sees changes at once. -->
+        <activity
+            android:name=".WallpaperSettingsActivity"
+            android:label="@string/wallpaper_settings_title"
+            android:theme="@style/LiveWallpaperSettingsTheme"
+            android:exported="true"
+            android:process="${applicationId}.wallpaper" />
     </application>
 </manifest>

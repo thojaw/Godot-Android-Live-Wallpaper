@@ -3,4 +3,6 @@
     <string name="wallpaper_description">Godot</string>
     <string name="author">othman</string>
     <string name="contextUri">about:blank</string>
+    <string name="wallpaper_settings_title">Wallpaper settings</string>
+    <string name="wallpaper_settings_empty">This wallpaper has no settings. Start it once so it can describe its settings.</string>
 </resources>

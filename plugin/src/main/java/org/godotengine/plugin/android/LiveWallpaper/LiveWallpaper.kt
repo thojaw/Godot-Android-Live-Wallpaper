@@ -6,7 +6,9 @@ import android.app.WallpaperManager
 import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -260,6 +262,7 @@ class LiveWallpaper(godot: Godot) : GodotPlugin(godot) {
                 Int::class.javaObjectType
             )
         )
+        signal.add(SignalInfo("SettingsChanged", String::class.java))
         return signal
     }
 
@@ -316,6 +319,39 @@ class LiveWallpaper(godot: Godot) : GodotPlugin(godot) {
     @Suppress("FunctionName", "unused")
     fun IsLiveWallpaper(): Boolean {
         return LiveWallpaperService.getInstance() != null
+    }
+
+    // ---- Settings screen (WallpaperSettings.kt) ----
+
+    // SharedPreferences only keeps a weak reference to its listeners.
+    private var settingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private fun settingsContext(): Context? = activity ?: LiveWallpaperService.getInstance()
+
+    private fun listenToSettings(context: Context) {
+        if (settingsListener != null) return
+        settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (WallpaperSettings.isSettingKey(key)) emitSignal("SettingsChanged", key)
+        }
+        WallpaperSettings.prefs(context).registerOnSharedPreferenceChangeListener(settingsListener)
+    }
+
+    /** Stores the settings description (JSON array) that the settings screen is built from. */
+    @UsedByGodot
+    @Suppress("unused")
+    fun setSettingsSchema(json: String) {
+        val context = settingsContext() ?: return
+        WallpaperSettings.setSchema(context, json)
+        listenToSettings(context)
+    }
+
+    /** Values the user has chosen so far, as a JSON object. */
+    @UsedByGodot
+    @Suppress("unused")
+    fun getSettingsJson(): String {
+        val context = settingsContext() ?: return "{}"
+        listenToSettings(context)
+        return WallpaperSettings.valuesJson(context)
     }
 
     fun emitInsetSignal(left: Int, right: Int, top: Int, bottom: Int) {
